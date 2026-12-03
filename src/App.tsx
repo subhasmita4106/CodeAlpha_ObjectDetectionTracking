@@ -177,45 +177,4 @@ export default function App() {
       )}
     </CabinetLayout>
   );
-}ocal');
-    setActiveStreamName('Uploaded image');
-    setActiveTab('monitor');
-  };
-
-  return (
-    <CabinetLayout
-      activeTab={activeTab}
-      setActiveTab={setActiveTab}
-      telemetry={telemetry}
-      isFeedPaused={isFeedPaused}
-    >
-      {activeTab === 'monitor' && (
-        <MonitorView
-          zoom={zoom}
-          setZoom={setZoom}
-          isFeedPaused={isFeedPaused}
-          setIsFeedPaused={setIsFeedPaused}
-          activeStreamName={activeStreamName}
-          activeStreamId={config.activeStreamId}
-          uploadedUrl={uploadedUrl}
-          confidenceThreshold={config.confidenceThreshold}
-          onTelemetry={handleTelemetry}
-        />
-      )}
-
-      {activeTab === 'gallery' && <GalleryView uploads={uploads} onOpen={openUpload} />}
-
-      {activeTab === 'analytics' && <AnalyticsView history={history} current={telemetry} />}
-
-      {activeTab === 'settings' && (
-        <SettingsView
-          config={config}
-          setConfig={setConfig}
-          setActiveStreamId={setActiveStreamId}
-          setActiveStreamName={setActiveStreamName}
-          onImageUploaded={handleImageUploaded}
-        />
-      )}
-    </CabinetLayout>
-  );
 }
