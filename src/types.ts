@@ -5,34 +5,11 @@
 
 export type AppTab = 'monitor' | 'gallery' | 'analytics' | 'settings';
 
-export interface Detection {
-  id: string;
-  type: string;
-  confidence: number;
-  timestamp: string;
-  imageUrl: string;
-  status: 'TRACKING' | 'LOST' | 'ALERT';
-  boundingBox?: {
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-  };
-}
-
-export interface TelemetryState {
-  fps: number;
-  latency: number;
-  drops: number;
-  gpuTemp: number;
-  gpuLoad: number;
-  memoryUsage: number;
-  vramAlloc: number;
-}
+export type StreamId = 'webcam' | 'local' | 'ip_camera';
 
 export interface SystemConfig {
-  neuralArchitecture: 'YOLO_v8' | 'FASTER_R_CNN';
+  neuralArchitecture: 'YOLO_v8';
   confidenceThreshold: number;
   developerOverride: boolean;
-  activeStreamId: 'webcam' | 'local' | 'ip_camera';
+  activeStreamId: StreamId;
 }

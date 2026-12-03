@@ -3,29 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Menu, 
-  Settings, 
-  Shield, 
-  Activity, 
-  Terminal, 
-  Bell, 
-  Sliders, 
-  User,
+import React from 'react';
+import {
+  Menu,
+  Settings,
+  Shield,
   Monitor,
   Image,
   TrendingUp,
   SlidersHorizontal,
-  CircleDot
 } from 'lucide-react';
-import { AppTab, TelemetryState } from '../types';
+import { AppTab } from '../types';
 
 interface CabinetLayoutProps {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
   children: React.ReactNode;
-  telemetry: TelemetryState;
+  telemetry: { fps: number; latency: number };
   isFeedPaused: boolean;
 }
 
@@ -36,28 +30,12 @@ export default function CabinetLayout({
   telemetry,
   isFeedPaused
 }: CabinetLayoutProps) {
-  const [animatedFps, setAnimatedFps] = useState<number>(30.0);
-  const [animatedLatency, setAnimatedLatency] = useState<number>(12);
-
-  // Stats jitter simulation for a realistic, sensory real-time tactical monitor
-  useEffect(() => {
-    if (isFeedPaused) {
-      setAnimatedFps(0.0);
-      return;
-    }
-    const interval = setInterval(() => {
-      setAnimatedFps(30.0 + (Math.random() * 0.4 - 0.2));
-      setAnimatedLatency(Math.max(8, Math.min(20, 12 + Math.floor(Math.random() * 5 - 2))));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isFeedPaused]);
-
   return (
     <div className="min-h-screen bg-background text-on-surface font-sans flex flex-col overflow-hidden">
       {/* Top Application Bar */}
       <header className="flex justify-between items-center w-full px-4 h-16 bg-surface border-b border-outline-variant fixed top-0 z-50">
         <div className="flex items-center gap-3">
-          <button 
+          <button
             id="drawer-toggle-btn"
             className="text-primary hover:bg-surface-container-high transition-colors p-2 rounded-full cursor-pointer focus:outline-none"
             title="Menu Drawer"
@@ -70,32 +48,26 @@ export default function CabinetLayout({
           </div>
         </div>
 
-        {/* Real-time Telemetry Stats Widget */}
+        {/* Real-time Telemetry: FPS and inference latency only */}
         <div className="hidden md:flex items-center gap-6 px-5 py-1.5 glass-hud rounded-full select-none">
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${isFeedPaused ? 'bg-outline' : 'bg-primary animate-pulse'}`}></span>
             <span className="font-mono text-[9px] text-on-surface-variant font-bold">FPS:</span>
             <span className="font-mono text-xs text-primary font-bold">
-              {animatedFps.toFixed(1)}
+              {isFeedPaused ? '0.0' : telemetry.fps.toFixed(1)}
             </span>
           </div>
           <div className="flex items-center gap-2 border-l border-outline-variant pl-4">
             <span className="font-mono text-[9px] text-on-surface-variant font-bold">LATENCY:</span>
             <span className="font-mono text-xs text-primary font-bold">
-              {isFeedPaused ? '--' : `${animatedLatency}ms`}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 border-l border-outline-variant pl-4">
-            <span className="font-mono text-[9px] text-on-surface-variant font-bold">DROPS:</span>
-            <span className={`font-mono text-xs font-bold ${telemetry.drops > 0 ? 'text-error' : 'text-primary'}`}>
-              {telemetry.drops}
+              {isFeedPaused ? '--' : `${telemetry.latency}ms`}
             </span>
           </div>
         </div>
 
         {/* Action Widgets */}
         <div className="flex items-center gap-3">
-          <button 
+          <button
             id="live-mode-indicator"
             className="flex items-center gap-1.5 px-3 py-1 bg-surface-container-high border border-primary/30 rounded-full cursor-default"
           >
@@ -104,8 +76,8 @@ export default function CabinetLayout({
               {isFeedPaused ? 'PAUSED' : 'LIVE'}
             </span>
           </button>
-          
-          <button 
+
+          <button
             id="settings-tab-btn"
             onClick={() => setActiveTab('settings')}
             className={`p-2 rounded-full transition-colors ${activeTab === 'settings' ? 'bg-primary/20 text-primary' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-high'}`}
@@ -118,19 +90,19 @@ export default function CabinetLayout({
 
       {/* Main Container Layout */}
       <div className="flex flex-1 pt-16 pb-16 md:pb-0">
-        
+
         {/* Navigation Sidebar (Desktop view) */}
         <aside className="hidden md:flex flex-col h-[calc(100vh-64px)] w-[250px] fixed left-0 top-16 bg-surface-container-low border-r border-outline-variant z-40 select-none">
           <div className="p-4 border-b border-outline-variant">
             <p className="font-mono text-[10px] text-on-surface-variant font-bold tracking-widest uppercase">MONITORING CONFIG</p>
           </div>
-          
+
           <nav className="flex-1 py-4 space-y-1">
             <button
               onClick={() => setActiveTab('monitor')}
               className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-all duration-150 ${
-                activeTab === 'monitor' 
-                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold' 
+                activeTab === 'monitor'
+                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold'
                   : 'text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface border-l-4 border-transparent'
               }`}
             >
@@ -141,8 +113,8 @@ export default function CabinetLayout({
             <button
               onClick={() => setActiveTab('gallery')}
               className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-all duration-150 ${
-                activeTab === 'gallery' 
-                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold' 
+                activeTab === 'gallery'
+                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold'
                   : 'text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface border-l-4 border-transparent'
               }`}
             >
@@ -153,8 +125,8 @@ export default function CabinetLayout({
             <button
               onClick={() => setActiveTab('analytics')}
               className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-all duration-150 ${
-                activeTab === 'analytics' 
-                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold' 
+                activeTab === 'analytics'
+                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold'
                   : 'text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface border-l-4 border-transparent'
               }`}
             >
@@ -165,8 +137,8 @@ export default function CabinetLayout({
             <button
               onClick={() => setActiveTab('settings')}
               className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-all duration-150 ${
-                activeTab === 'settings' 
-                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold' 
+                activeTab === 'settings'
+                  ? 'border-l-4 border-primary bg-surface-container-high text-primary font-bold'
                   : 'text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface border-l-4 border-transparent'
               }`}
             >
@@ -200,9 +172,7 @@ export default function CabinetLayout({
         <button
           onClick={() => setActiveTab('monitor')}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all ${
-            activeTab === 'monitor' 
-              ? 'bg-primary/20 text-primary font-bold' 
-              : 'text-on-surface-variant hover:text-primary'
+            activeTab === 'monitor' ? 'bg-primary/20 text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
           }`}
         >
           <Monitor className="w-5 h-5" />
@@ -212,9 +182,7 @@ export default function CabinetLayout({
         <button
           onClick={() => setActiveTab('gallery')}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all ${
-            activeTab === 'gallery' 
-              ? 'bg-primary/20 text-primary font-bold' 
-              : 'text-on-surface-variant hover:text-primary'
+            activeTab === 'gallery' ? 'bg-primary/20 text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
           }`}
         >
           <Image className="w-5 h-5" />
@@ -224,9 +192,7 @@ export default function CabinetLayout({
         <button
           onClick={() => setActiveTab('analytics')}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all ${
-            activeTab === 'analytics' 
-              ? 'bg-primary/20 text-primary font-bold' 
-              : 'text-on-surface-variant hover:text-primary'
+            activeTab === 'analytics' ? 'bg-primary/20 text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
           }`}
         >
           <TrendingUp className="w-5 h-5" />
@@ -236,9 +202,7 @@ export default function CabinetLayout({
         <button
           onClick={() => setActiveTab('settings')}
           className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all ${
-            activeTab === 'settings' 
-              ? 'bg-primary/20 text-primary font-bold' 
-              : 'text-on-surface-variant hover:text-primary'
+            activeTab === 'settings' ? 'bg-primary/20 text-primary font-bold' : 'text-on-surface-variant hover:text-primary'
           }`}
         >
           <SlidersHorizontal className="w-5 h-5" />

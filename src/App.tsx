@@ -3,128 +3,215 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import CabinetLayout from './components/CabinetLayout';
 import MonitorView from './components/MonitorView';
-import GalleryView from './components/GalleryView';
-import AnalyticsView from './components/AnalyticsView';
+import GalleryView, {
+  type DetectionStatus,
+  type GalleryItem,
+} from './components/GalleryView';
+import AnalyticsView, { type TelemetrySample } from './components/AnalyticsView';
 import SettingsView from './components/SettingsView';
-import { AppTab, Detection, SystemConfig, TelemetryState } from './types';
-import { INITIAL_DETECTIONS } from './data';
+import type { AppTab, SystemConfig } from './types';
+import type { Detection } from './lib/detector';
+
+const MAX_SAMPLES = 300;
+const MAX_GALLERY_ITEMS = 20;
+const SAMPLE_INTERVAL_MS = 1000;
+
+function makeId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('monitor');
-  const [zoom, setZoom] = useState<number>(1.2);
-  const [isFeedPaused, setIsFeedPaused] = useState<boolean>(false);
-  const [activeStreamName, setActiveStreamName] = useState<string>('MAIN_ENTRY_WEST');
-  const [recentDetections, setRecentDetections] = useState<Detection[]>(INITIAL_DETECTIONS);
-  
-  // Tactical feed URL: Decoupled to support webcam streams or direct user local configuration
-  const [customFeedUrl, setCustomFeedUrl] = useState<string>(
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuCoPqwX8rLfYVTmHUQIfVZ2mvjYBZZUGLgDn0xZLx6I_sdKfFuaD6FRwKhogISF14mKI5SPLrnyUfIcJoaRjwK-m3IuGWyj_i-pBsU5ruL_D8wG9__H0-2xTcnojKfgb9CeJKLcAOixnUj7LFD4hMp1ijACQATVSJGNnolLY3MoYu8R_n4b8U0hNbsi-qxKOFnRsC51u-5nFVEJH73XGLURp5MZY6jkgYxCot5-j6SnUGyxBOtggIozHpykQVhb79OOGiVV5LIjJy5E'
-  );
+  const [zoom, setZoom] = useState(1);
+  const [isFeedPaused, setIsFeedPaused] = useState(false);
+  const [activeStreamName, setActiveStreamName] = useState('Integrated Webcam');
+  const [uploadedUrl, setUploadedUrl] = useState('');
+  const [telemetry, setTelemetry] = useState({ fps: 0, latency: 0 });
+  const [history, setHistory] = useState<TelemetrySample[]>([]);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [activeGalleryItemId, setActiveGalleryItemId] = useState<string | null>(null);
+  const [detections, setDetections] = useState<Detection[]>([]);
+  const [detectionStatus, setDetectionStatus] = useState<DetectionStatus>('pending');
 
-  // Central configuration registry
   const [config, setConfig] = useState<SystemConfig>({
     neuralArchitecture: 'YOLO_v8',
-    confidenceThreshold: 85,
-    developerOverride: true,
-    activeStreamId: 'webcam'
+    confidenceThreshold: 50,
+    developerOverride: false,
+    activeStreamId: 'webcam',
   });
 
-  // Central hardware telemetry registry
-  const [telemetry, setTelemetry] = useState<TelemetryState>({
-    fps: 30.0,
-    latency: 12,
-    drops: 0,
-    gpuTemp: 64,
-    gpuLoad: 42.8,
-    memoryUsage: 4.2,
-    vramAlloc: 2.4
-  });
+  const setActiveStreamId = useCallback((id: 'webcam' | 'local' | 'ip_camera') => {
+    setConfig((previous) => ({ ...previous, activeStreamId: id }));
+    if (id !== 'local') setActiveGalleryItemId(null);
+  }, []);
 
-  // Live simulation: Occasionally trigger anomaly alerts or packet drops
-  useEffect(() => {
-    if (isFeedPaused) return;
+  const handleTelemetry = useCallback((next: { fps: number; latency: number }) => {
+    setTelemetry(next);
 
-    const interval = setInterval(() => {
-      // 10% chance to simulate a momentary drop for telemetry accuracy
-      if (Math.random() < 0.1) {
-        setTelemetry(prev => ({
-          ...prev,
-          drops: prev.drops + 1
-        }));
-      }
-    }, 5000);
+    if (next.fps <= 0 && next.latency <= 0) return;
 
-    return () => clearInterval(interval);
-  }, [isFeedPaused]);
+    setHistory((previous) => {
+      const now = Date.now();
+      const last = previous[previous.length - 1];
 
-  // Adjust recent detections mapping when stream changes
-  useEffect(() => {
-    if (config.activeStreamId === 'webcam') {
-      setCustomFeedUrl('https://lh3.googleusercontent.com/aida-public/AB6AXuCoPqwX8rLfYVTmHUQIfVZ2mvjYBZZUGLgDn0xZLx6I_sdKfFuaD6FRwKhogISF14mKI5SPLrnyUfIcJoaRjwK-m3IuGWyj_i-pBsU5ruL_D8wG9__H0-2xTcnojKfgb9CeJKLcAOixnUj7LFD4hMp1ijACQATVSJGNnolLY3MoYu8R_n4b8U0hNbsi-qxKOFnRsC51u-5nFVEJH73XGLURp5MZY6jkgYxCot5-j6SnUGyxBOtggIozHpykQVhb79OOGiVV5LIjJy5E');
-      setActiveStreamName('MAIN_ENTRY_WEST');
-      setRecentDetections(INITIAL_DETECTIONS);
-    } else if (config.activeStreamId === 'ip_camera') {
-      setCustomFeedUrl('https://lh3.googleusercontent.com/aida-public/AB6AXuDu5XcKOMKp2dP-_zAQqHA4VZDZDr8O5VCjZzli8mlUNmYwZ-5XduuLdBEhvK9SCx6n8fBT_YOkI81w37H77xZT1WCoiJkDGqXT80e77HhB2oedQkWUEdmVNtQXBIQ2dcWPNWMmQdobRExgxX9fKLYwi2QtJoSRPHDsmSz7rypTc9ptXf1w2sjQVIyPQqqOa8-rxmWPsgbfduA-HPi0yEhUaq6DFLaXXcyai0zpv2i_geoCY7ouAFm2sRYz7IbI2tjm8VMm4ACTIPkI');
-      setActiveStreamName('IP_STREAM_SEC_04');
-      // Shift recent detections filter mockups
-      setRecentDetections(INITIAL_DETECTIONS.map(d => ({
-        ...d,
-        confidence: Math.min(0.99, d.confidence + 0.01)
-      })));
-    }
-  }, [config.activeStreamId]);
+      if (last && now - last.t < SAMPLE_INTERVAL_MS) return previous;
 
-  // Handle local uploaded files seamlessly
+      const updated = [...previous, { t: now, fps: next.fps, latency: next.latency }];
+      return updated.length > MAX_SAMPLES ? updated.slice(-MAX_SAMPLES) : updated;
+    });
+  }, []);
+
+  const handleDetectionResults = useCallback(
+    (next: Detection[], status: DetectionStatus) => {
+      setDetections(next);
+      setDetectionStatus(status);
+
+      if (!activeGalleryItemId) return;
+
+      setGalleryItems((previous) =>
+        previous.map((item) =>
+          item.id === activeGalleryItemId
+            ? { ...item, detections: next, status }
+            : item
+        )
+      );
+    },
+    [activeGalleryItemId]
+  );
+
   const handleImageUploaded = (url: string) => {
-    setCustomFeedUrl(url);
-    // Insert custom temporary detection mapping for this specific feed upload
-    const customUploadTrack: Detection = {
-      id: '9045',
-      type: 'Analyzed Feed',
-      confidence: 0.963,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      imageUrl: url,
-      status: 'TRACKING',
-      boundingBox: { top: 20, left: 25, width: 50, height: 50 }
+    const item: GalleryItem = {
+      id: makeId(),
+      url,
+      time: new Date().toLocaleString(),
+      sourceName: 'Uploaded image',
+      kind: 'upload',
+      detections: [],
+      status: 'pending',
     };
-    setRecentDetections([customUploadTrack, ...INITIAL_DETECTIONS]);
+
+    setActiveGalleryItemId(item.id);
+    setGalleryItems((previous) => [item, ...previous].slice(0, MAX_GALLERY_ITEMS));
+    setConfig((previous) => ({ ...previous, activeStreamId: 'local' }));
+    setUploadedUrl(url);
     setActiveTab('monitor');
   };
 
+  const handleSnapshot = useCallback(
+    (snapshot: { url: string; sourceName: string; detections: Detection[] }) => {
+      const item: GalleryItem = {
+        id: makeId(),
+        url: snapshot.url,
+        time: new Date().toLocaleString(),
+        sourceName: snapshot.sourceName,
+        kind: 'snapshot',
+        detections: snapshot.detections,
+        status: 'complete',
+      };
+
+      setGalleryItems((previous) => [item, ...previous].slice(0, MAX_GALLERY_ITEMS));
+    },
+    []
+  );
+
+  const openGalleryItem = useCallback(
+    (item: GalleryItem) => {
+      setActiveGalleryItemId(item.id);
+      setDetections(item.detections);
+      setDetectionStatus('pending');
+      setUploadedUrl(item.url);
+      setActiveStreamName(item.sourceName);
+      setActiveStreamId('local');
+      setActiveTab('monitor');
+    },
+    [setActiveStreamId]
+  );
+
   return (
-    <CabinetLayout 
-      activeTab={activeTab} 
-      setActiveTab={setActiveTab} 
+    <CabinetLayout
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
       telemetry={telemetry}
       isFeedPaused={isFeedPaused}
     >
       {activeTab === 'monitor' && (
-        <MonitorView 
-          zoom={zoom} 
+        <MonitorView
+          zoom={zoom}
           setZoom={setZoom}
           isFeedPaused={isFeedPaused}
           setIsFeedPaused={setIsFeedPaused}
-          recentDetections={recentDetections}
           activeStreamName={activeStreamName}
-          customFeedUrl={customFeedUrl}
+          activeStreamId={config.activeStreamId}
+          uploadedUrl={uploadedUrl}
+          confidenceThreshold={config.confidenceThreshold}
+          onTelemetry={handleTelemetry}
+          onDetections={handleDetectionResults}
+          onSnapshot={handleSnapshot}
         />
       )}
 
       {activeTab === 'gallery' && (
-        <GalleryView />
+        <GalleryView items={galleryItems} onOpen={openGalleryItem} />
       )}
 
       {activeTab === 'analytics' && (
-        <AnalyticsView />
+        <AnalyticsView
+          history={history}
+          current={telemetry}
+          detections={detections}
+          detectionStatus={detectionStatus}
+        />
       )}
 
       {activeTab === 'settings' && (
-        <SettingsView 
+        <SettingsView
           config={config}
           setConfig={setConfig}
+          setActiveStreamId={setActiveStreamId}
+          setActiveStreamName={setActiveStreamName}
+          onImageUploaded={handleImageUploaded}
+        />
+      )}
+    </CabinetLayout>
+  );
+}ocal');
+    setActiveStreamName('Uploaded image');
+    setActiveTab('monitor');
+  };
+
+  return (
+    <CabinetLayout
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      telemetry={telemetry}
+      isFeedPaused={isFeedPaused}
+    >
+      {activeTab === 'monitor' && (
+        <MonitorView
+          zoom={zoom}
+          setZoom={setZoom}
+          isFeedPaused={isFeedPaused}
+          setIsFeedPaused={setIsFeedPaused}
+          activeStreamName={activeStreamName}
+          activeStreamId={config.activeStreamId}
+          uploadedUrl={uploadedUrl}
+          confidenceThreshold={config.confidenceThreshold}
+          onTelemetry={handleTelemetry}
+        />
+      )}
+
+      {activeTab === 'gallery' && <GalleryView uploads={uploads} onOpen={openUpload} />}
+
+      {activeTab === 'analytics' && <AnalyticsView history={history} current={telemetry} />}
+
+      {activeTab === 'settings' && (
+        <SettingsView
+          config={config}
+          setConfig={setConfig}
+          setActiveStreamId={setActiveStreamId}
           setActiveStreamName={setActiveStreamName}
           onImageUploaded={handleImageUploaded}
         />
